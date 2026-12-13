@@ -1,0 +1,198 @@
+---
+title: "week7"
+author: "Manasvi"
+date: "2026-11-09"
+output: html_document
+---
+
+
+```{r warning=FALSE, message=FALSE}
+# Load packages and data
+library(arules)
+library(arulesViz)
+data("Groceries")
+summary(Groceries)
+if (interactive()) View(as(head(Groceries, 20), "data.frame"))
+```
+
+```{r}
+# Run apriori algorithm
+rules <- apriori(Groceries, parameter = list(support = 0.001, confidence = 0.5))
+inspect(head(sort(rules, by = "lift"), 10))
+inspect(head(sort(rules, by = "confidence"), 15))
+if (interactive()) View(DATAFRAME(head(sort(rules, by = "lift"), 15)))
+```
+
+```{r}
+# Ex1: Lift vs confidence
+top4_lift <- head(sort(rules, by = "lift"), 4)
+top4_conf <- head(sort(rules, by = "confidence"), 4)
+inspect(top4_lift)
+inspect(top4_conf)
+if (interactive()) View(DATAFRAME(top4_lift))
+if (interactive()) View(DATAFRAME(top4_conf))
+```
+
+```{r}
+# Remove redundant rules
+head(quality(rules))
+redundant <- is.redundant(rules, measure = "lift")
+rules <- rules[!redundant]
+length(rules)
+if (interactive()) View(head(quality(rules), 20))
+```
+
+```{r}
+# Basic scatter plots
+plot(rules)
+plot(rules, measure = c("support", "lift"), shading = "confidence")
+plot(rules, shading = "order")
+plot(rules, shading = "order", control = list(main = "Rule size: Support vs confidence"))
+if (interactive()) View(DATAFRAME(head(rules, 20)))
+```
+
+```{r}
+# Ex2: Support vs lift
+plot(rules, 
+     measure = c("support", "lift"), 
+     shading = "order",
+     control = list(main = "Support vs Lift by Order"))
+if (interactive()) View(DATAFRAME(head(sort(rules, by = "lift"), 10)))
+```
+
+```{r}
+# Ex3: Confidence vs lift
+plot(rules, 
+     measure = c("confidence", "lift"), 
+     shading = "order",
+     control = list(main = "Confidence vs Lift by Order"))
+if (interactive()) View(DATAFRAME(head(sort(rules, by = "confidence"), 10)))
+```
+
+```{r}
+# Interactive HTML plot
+plot(rules, 
+     measure = c("support", "lift"), 
+     shading = "confidence", 
+     engine = "htmlwidget")
+if (interactive()) View(DATAFRAME(head(rules, 10)))
+```
+
+```{r}
+# Filter 75% confidence
+confrules <- rules[quality(rules)$confidence >= 0.75]
+plot(confrules)
+if (interactive()) View(DATAFRAME(confrules))
+```
+
+```{r}
+# Ex4: Confidence 70% Lift 6
+ex4_rules <- subset(rules, confidence >= 0.70 & lift >= 6)
+summary(ex4_rules)
+plot(ex4_rules, measure = c("support", "confidence"), shading = "lift")
+if (interactive()) View(DATAFRAME(ex4_rules))
+```
+
+```{r}
+# Ex5: Interactive border plot
+plot(rules, 
+     measure = c("support", "confidence"), 
+     shading = "lift", 
+     engine = "htmlwidget")
+if (interactive()) View(DATAFRAME(head(sort(rules, by = "support"), 10)))
+```
+
+```{r}
+# Matrix plots 80% confidence
+confrules80 <- rules[quality(rules)$confidence >= 0.8]
+plot(confrules80, method = "matrix", measure = "lift")
+plot(confrules80, method = "matrix", measure = "lift", control = list(reorder = "support/confidence"))
+if (interactive()) View(DATAFRAME(confrules80))
+```
+
+```{r}
+# Ex6: Matrix lift 7
+ex6_rules <- subset(rules, lift >= 7)
+plot(ex6_rules, 
+     method = "matrix", 
+     measure = "confidence", 
+     engine = "htmlwidget")
+if (interactive()) View(DATAFRAME(ex6_rules))
+```
+
+```{r}
+# Two measures matrix
+plot(confrules80, method = "matrix", measure = c("lift", "confidence"))
+plot(confrules80, method = "matrix", measure = c("lift", "confidence"), control = list(reorder = "similarity"))
+if (interactive()) View(DATAFRAME(confrules80))
+```
+
+```{r}
+# Parallel coordinates plot
+liftrules <- head(sort(rules, by = "lift"), 10)
+plot(liftrules, method = "paracoord")
+plot(liftrules, method = "paracoord", control = list(reorder = TRUE))
+if (interactive()) View(DATAFRAME(liftrules))
+```
+
+```{r}
+# Ex7: Top 100 support
+top100_support <- head(sort(rules, by = "support"), 100)
+inspect(head(top100_support, 5))
+if (interactive()) View(DATAFRAME(top100_support))
+```
+
+```{r}
+# Ex8: Filter top 100
+ex8_rules <- subset(top100_support, confidence >= 0.60 & lift >= 3)
+inspect(ex8_rules)
+length(ex8_rules)
+if (interactive()) View(DATAFRAME(ex8_rules))
+```
+
+```{r}
+# Ex9: Plot filtered rules
+plot(ex8_rules, 
+     measure = c("support", "confidence"), 
+     shading = "lift", 
+     engine = "htmlwidget")
+if (interactive()) View(DATAFRAME(ex8_rules))
+```
+
+```{r}
+# Ex10: Reduce lift to 2
+ex10_rules <- subset(top100_support, confidence >= 0.60 & lift >= 2)
+length(ex10_rules)
+summary(quality(ex10_rules))
+summary(quality(ex8_rules))
+if (interactive()) View(DATAFRAME(ex10_rules))
+```
+
+```{r}
+# Specific RHS rules
+butterWhiteBread <- apriori(Groceries,
+  parameter = list(support = 0.001, confidence = 0.5),
+  appearance = list(rhs = c("butter", "white bread"), default = "lhs"),
+  control = list(verbose = FALSE))
+inspect(head(sort(butterWhiteBread, by = "lift"), 15))
+if (interactive()) View(DATAFRAME(butterWhiteBread))
+```
+
+```{r}
+# Specific LHS and RHS
+butterWhiteBreadWholeMilk <- apriori(Groceries,
+  parameter = list(support = 0.001, confidence = 0.5),
+  appearance = list(lhs = c("butter", "white bread"), rhs = "whole milk"),
+  control = list(verbose = FALSE))
+inspect(head(sort(butterWhiteBreadWholeMilk, by = "lift"), 15))
+if (interactive()) View(DATAFRAME(butterWhiteBreadWholeMilk))
+```
+
+```{r}
+# Custom product experiment
+custom_rules <- apriori(Groceries,
+  parameter = list(support = 0.02, confidence = 0.5),
+  control = list(verbose = FALSE))
+inspect(custom_rules)
+if (interactive()) View(DATAFRAME(custom_rules))
+```

@@ -1,0 +1,407 @@
+---
+title: "week 4"
+author: "sid"
+date: "2026-10-21"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## R Markdown
+
+
+
+#loading the packages
+
+```{r}
+library(caret)
+library(mlbench)
+library(partykit)
+library(rattle)
+```
+
+
+
+
+
+#1.
+
+# defining the evaluation method:4-fold cross validation repeated 3 times.
+
+```{r}
+ctrl <- trainControl(method = "repeatedcv",
+number = 4,
+ repeats = 3,
+verboseIter=TRUE)
+```
+
+
+
+
+# ensuring reproducibility by setting the seed
+
+```{r}
+set.seed(123)
+```
+
+
+# running C5.0Tree on the iris dataset.
+
+
+```{r}
+c5treemod <- train(Species ~ ., data = iris,
+ method = "C5.0Tree",
+ tuneLength = 12,
+ trControl = ctrl)
+```
+
+
+# run values
+
+```{r}
+c5treemod
+```
+
+# checking results
+
+```{r}
+summary(c5treemod$finalModel)
+```
+
+## In the above code C5.0 decision tree was trained on the iris dataset using k-fold cross-validation where k=4 repeated 3 times and its final summary shows the strucutre of the decision tree. 
+
+
+#2. 
+
+```{r}
+confusionMatrix(
+  data = predict(c5treemod, newdata = iris),
+  reference = iris$Species
+)
+```
+
+## The above confusion metrics code executed successfully and it gave overall accuracy 97.33% with a Kappa value of 0.96.
+
+#3. 
+
+#Ans:- From above code results, versicolor and verginica were most difficult class distinction because total of 4 flowers were misclassified between these two classes for example in class verginica 49 flowers were correctly identified but 1 was identified as versicolor. And Setosa was the easisiet class distinctions because all 50 flowers were classified correctly.
+
+
+#4.
+```{r}
+
+summary(c5treemod$finalModel)
+
+```
+#Ans:- number of nodes=3    , number of levels=3      , number of leaves=4
+
+
+#5. The dataset has 4 attributes (excluding the class). State the 2 most important attributes for identifying irises.
+
+#Ans:-  1.Petal Length     2.Petal Width
+
+
+#6. What are the defining characteristics of iris setosa?
+
+#Ans:- This class has correctly identified all the 50 setosa flowers and is identified by a petal length of less than or equal to 1.9cm.
+
+
+
+
+#The metric parameter in train
+
+#Using accuracy paramter 
+
+```{r}
+ctrl <- trainControl(method = "repeatedcv",
+number = 4,
+ repeats = 3,
+verboseIter=TRUE)
+```
+
+# ensuring reproducibility by setting the seed
+
+```{r}
+set.seed(123)
+```
+
+# running C5.0Tree on the iris dataset
+
+```{r}
+c5treemod <- train(Species ~ ., data = iris,
+ method = "C5.0Tree",
+ metric = "Accuracy",
+ trControl = ctrl)
+
+```
+
+# run values
+
+```{r}
+c5treemod
+
+```
+
+# checking results
+
+```{r}
+summary(c5treemod$finalModel)
+```
+
+
+#7.Run the C5.0Tree on the iris dataset (as above) but use Kappa as the performance metric.
+
+```{r}
+ctrl <- trainControl(method = "repeatedcv",
+number = 4,
+ repeats = 3,
+verboseIter=TRUE)
+```
+
+
+# ensuring reproducibility by setting the seed
+
+```{r}
+set.seed(123)
+```
+
+# running C5.0Tree on the iris dataset.
+
+```{r}
+c5treemod <- train(Species ~ ., data = iris,
+ method = "C5.0Tree",
+ metric = "Kappa",
+ trControl = ctrl)
+```
+
+# run values
+```{r}
+c5treemod
+```
+
+# checking results
+
+```{r}
+summary(c5treemod$finalModel)
+
+```
+
+## the model was executed successfully with both the parameters - accuracy and kappa , model has an accuracy of 93.51% and kappa value of 0.9026842
+
+
+
+
+#Comparing performance on test sets
+
+```{r}
+
+
+confusionMatrix.train(c5treemod, norm = "none")
+
+
+summary(c5treemod$finalModel)
+
+```
+
+##The two confusion matrices show classification result but use different orientations.in caret's confusion Matrix.train output, rows represent predicted classes and columns represent actual classes. in the C5.0 final model summary, rows represent actual classes and columns represent predicted classes. therefore, the rows and columns do not represent the same items in the same orientation.
+
+
+
+# Using leave one out
+
+```{r}
+ctrl <- trainControl(method = "LOOCV")
+set.seed(123)
+c5weathermod <- train(play ~ ., data = WeatherPlay,
+ method = "C5.0Tree",
+ trControl = ctrl)
+print(c5weathermod)
+
+```
+
+#9.
+
+
+#a)iris dataset
+
+#loading the packages
+
+```{r}
+
+library(caret)
+library(mlbench)
+library(C50)
+library(rpart)
+library(partykit)
+library(rattle)
+
+```
+
+# Define a common evaluation method
+
+```{r}
+ctrl <- trainControl(
+  method = "repeatedcv",
+  number = 4,
+  repeats = 3,
+  verboseIter = FALSE
+)
+```
+
+# Load the iris dataset
+
+```{r}
+data(iris)
+```
+
+# Store the models in a list
+
+```{r}
+models <- list(
+  C5.0Tree = "C5.0Tree",
+  C5.0Rules = "C5.0Rules",
+  rpart = "rpart",
+  rpart2 = "rpart2",
+  ctree = "ctree",
+  ctree2 = "ctree2"
+)
+```
+
+# Train each algorithm using the same evaluation method
+
+```{r}
+iris_models <- lapply(models, function(alg) {
+  set.seed(123)
+
+  train(
+    Species ~ .,
+    data = iris,
+    method = alg,
+    trControl = ctrl,
+    tuneLength = 3
+  )
+})
+
+```
+
+# Display the results for all six algorithms
+
+```{r}
+iris_results <- resamples(iris_models)
+
+summary(iris_results)
+```
+
+# Compare Accuracy and Kappa graphically
+
+```{r}
+dotplot(iris_results)
+```
+
+
+#the comparison of the given algorithms was performed and the code executed successfully so by reading kappa and accuracy values in graph we can observe that ctree and ctree2 has highest accuracy of approx 95% and kappa of 0.92 to between 0.94. rpart and rpart2 has achieved 93% of accuracy and a kappa value of 0.90 also c5.0 tree and c5.0rules acheived 93% accuracy and a kappa of  approx 0.90. therefore ctree and ctree2 is the best algorithm on the iris dataset.
+
+
+# c) glass
+
+#loading library 
+
+```{r}
+library(mlbench)
+```
+
+#loading the data
+
+```{r}
+data(Glass)
+
+```
+
+
+
+#defining the evaluation method
+
+```{r}
+ctrl <- trainControl(
+  method = "repeatedcv",
+  number = 4,
+  repeats = 3,
+  verboseIter = FALSE
+)
+```
+
+
+# Define the six classification algorithms
+
+```{r}
+models <- list(
+  C5.0Tree = "C5.0Tree",
+  C5.0Rules = "C5.0Rules",
+  rpart = "rpart",
+  rpart2 = "rpart2",
+  ctree = "ctree",
+  ctree2 = "ctree2"
+)
+```
+
+# Train each algorithm using the same cross-validation method
+
+```{r}
+glass_models <- lapply(models, function(alg) {
+  set.seed(123)
+
+  train(
+    Type ~ .,
+    data = Glass,
+    method = alg,
+    trControl = ctrl,
+    tuneLength = 3
+  )
+})
+```
+
+# Collect the resampling results
+
+```{r}
+glass_results <- resamples(glass_models)
+
+```
+
+# Display Accuracy and Kappa results
+
+```{r}
+summary(glass_results)
+```
+
+# Plot the performance comparison
+
+```{r}
+dotplot(glass_results)
+```
+
+##compared all the given algorithms and the code executed successfully on the glass dataset. used k-fold cross validation. here c5.0rule achieved the highest accuracy and kappa whereas ctree2 showed the lowest accuracy and kappa.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

@@ -1,0 +1,640 @@
+---
+title: "week 3"
+author: "sid"
+date: "2026-10-19"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## R Markdown
+
+
+
+#loading the dataset
+
+```{r}
+labor <- read.csv("labor.csv", header = T, stringsAsFactors=T)
+```
+
+
+##EXERCISES
+
+#1.
+```{r}
+library(caret)
+library(C50)
+```
+
+#setting random seed
+
+```{r}
+set.seed(123)
+```
+
+#using c5.0tree algorithm
+
+#```{r}
+#c5Tree <- train(
+#  Class ~ .,
+# data = labor,
+# 3 method = "C5.0Tree",
+#  trControl = control1
+#)
+
+
+#2.Update your program to include na.action= na.pass in the train function. This tells caret to pass the missing values as they are to C5.0Tree, and the algorithm will deal with them. 
+
+#Set up 5-fold cross-validation to evaluate the model
+
+```{r}
+control1 <- trainControl(method = "cv", number = 5)
+```
+
+#setting random seed
+
+```{r}
+set.seed(123)
+```
+
+#Train the C5.0Tree classification model on the labor dataset & allowing missing values to be passed to the algorithm
+
+```{r}
+c5Tree <- train(
+  Class ~ .,
+  data = labor,
+  method = "C5.0Tree",
+  na.action = na.pass,
+  trControl = control1
+)
+```
+
+#displaying model summary
+
+```{r}
+summary(c5Tree$finalModel)
+```
+
+#displaying the results
+
+```{r}
+print(c5Tree$results)
+```
+##na.action = na.pass option was added to allow missing values to pass to the C5.0Tree algorithm
+
+
+#pruning confidence factor
+
+#setting the random seed
+
+```{r}
+set.seed(123)
+```
+
+#adding Cf factor in the code to increase the pruning confidence
+
+
+#loading the library
+
+```{r}
+library(C50)
+```
+
+#adding cf to the increase the pruning confidence 
+
+```{r}
+c5Tree <- train(
+  Class ~ .,
+  data = labor,
+  method = "C5.0Tree",
+  na.action = na.pass,
+  trControl = control1,
+  control = C5.0Control(CF = 0.35)
+)
+
+```
+
+#displaying the summary
+
+```{r}
+summary(c5Tree$finalModel)
+```
+
+#displaying the results 
+
+```{r}
+print(c5Tree$results)
+```
+##The model was executed with a CF value of 0.35, but the output needs to be checked to determine the actual tree size and model performance.
+
+#The noGlobalPruning option
+
+#setting the seed
+
+```{r}
+set.seed(123)
+```
+
+
+#Train the C5.0 decision tree model without global pruning
+
+```{r}
+c5Tree <- train(Class ~ .,
+data = labor,
+method = "C5.0Tree",
+na.action= na.pass,
+trControl = control1,
+ control = C5.0Control(noGlobalPruning = TRUE))
+
+```
+
+
+#displaying the summary 
+
+```{r}
+summary(c5Tree$finalModel)
+
+```
+
+#displaying the results 
+
+```{r}
+print(c5Tree$results)
+```
+## The model was trained with global pruning disabled, allowing the tree to grow without this pruning step.
+
+#Has the option made any difference to the results?-->Yes, disabling global pruning may increase the size of the tree.
+
+
+
+
+##The minCases option – minimum number of instances
+
+#using weatherplay dataset 
+
+# Load the diabetes dataset
+
+```{r}
+diabetes <- read.csv(
+  "diabetes.csv",
+  header = TRUE,
+  stringsAsFactors = TRUE
+)
+```
+
+
+#setting random seed
+
+```{r}
+set.seed(123)
+```
+
+#Train the C5.0 decision tree model with minCases set to 1
+
+```{r}
+set.seed(123)
+
+c5model <- caret::train(
+  class ~ .,
+  data = diabetes,
+  method = "C5.0Tree",
+  trControl = control1,
+  control = C50::C5.0Control(minCases = 1)
+)
+```
+
+#displaying the summary
+
+```{r}
+summary(c5model$finalModel)
+```
+
+#displaying the results 
+
+```{r}
+print(c5model$results)
+```
+##The model was executed with minCases set to 1.
+
+
+
+
+##Attribute selection - the winnow option
+
+```{r}
+set.seed(123)
+```
+
+#Train the C5.0 decision tree model with winnow enabled.
+
+```{r}
+c5model <- train(Class ~ .,
+data = labor,
+method = "C5.0Tree",
+na.action = na.pass,
+trControl = control1,
+ control = C5.0Control(winnow = TRUE))
+
+```
+
+#displaying the summary
+
+```{r}
+summary(c5model$finalModel)
+```
+
+#displaying the results 
+
+```{r}
+print(c5model$results)
+```
+
+#using functions like predictors()
+
+```{r}
+predictors(c5model)
+```
+
+#using functions VarImp()
+
+```{r}
+varImp(c5model)
+```
+
+#predictors() shows the attributes used by the decision tree model.
+#varImp() shows which attributes are more important for making predictions.
+
+
+
+
+##EXERCISES
+
+#3. 
+#setting random seed
+
+```{r}
+set.seed(123)
+```
+
+#Train the model using the default minCases value
+
+```{r}
+c5Default <- train(Class ~ .,
+                   data = labor,
+                   method = "C5.0Tree",
+                   na.action = na.pass,
+                   trControl = control1)
+```
+
+#displaying the summary
+
+```{r}
+summary(c5Default$finalModel)
+```
+#using the predictors and varImp functions to check variables and importance assignes to each variable
+
+```{r}
+predictors(c5Default)
+```
+
+```{r}
+varImp(c5Default)
+```
+
+#Set minCases = 5
+
+#setting random seed
+
+```{r}
+set.seed(123)
+```
+
+#train the model usin mincase value=5
+
+```{r}
+  c5Five <- train(Class ~ .,
+                data = labor,
+                method = "C5.0Tree",
+                na.action = na.pass,
+                trControl = control1,
+                control = C5.0Control(minCases = 5))
+
+```
+
+#displaying the summary
+
+```{r}
+summary(c5Five$finalModel)
+```
+
+# using the predictors and varImp functions to check variables and importance assign to each variable
+
+```{r}
+predictors(c5Five)
+```
+
+
+```{r}
+varImp(c5Five)
+```
+
+#Set minCases = 1
+
+#setting random seed
+
+```{r}
+set.seed(123)
+```
+
+# Train the model with minCases set to 1
+
+```{r}
+c5One <- train(Class ~ .,
+               data = labor,
+               method = "C5.0Tree",
+               na.action = na.pass,
+               trControl = control1,
+               control = C5.0Control(minCases = 1))
+```
+
+#displaying the summary
+
+```{r}
+summary(c5One$finalModel)
+```
+
+# using the predictors and varImp functions to check variables and importance assignes to each variable
+
+```{r}
+predictors(c5One)
+```
+
+```{r}
+varImp(c5One)
+```
+
+
+# The default model was compared with models using minCases values of 5 and 1.
+
+# A lower minCases value allows splits with fewer cases, but it does not always produce a larger tree.
+
+# The predictors() and varImp() functions help compare the attributes used and their importance.
+
+
+
+
+
+#4. 
+
+
+#---> Using c5.0Tree in diabetes data set
+
+```{r}
+library(caret)
+library(C50)
+```
+
+## Load the diabetes dataset
+
+```{r}
+diabetes <- read.csv("diabetes.csv", header = TRUE,
+                     stringsAsFactors = TRUE)
+
+```
+
+# Set up 5-fold cross-validation
+
+```{r}
+control1 <- trainControl(method = "cv", number = 5)
+```
+
+# Train the C5.0 decision tree model
+
+```{r}
+set.seed(123)
+diabetesModel <- train(class ~ .,
+                       data = diabetes,
+                       method = "C5.0Tree",
+                       trControl = control1)
+```
+
+# Display the tree and model results
+
+```{r}
+summary(diabetesModel$finalModel)
+print(diabetesModel$results)
+```
+
+# Check the attributes used and their importance
+
+```{r}
+predictors(diabetesModel)
+varImp(diabetesModel)
+```
+
+#--->Using in Iris dataset 
+
+# Load the iris dataset
+
+```{r}
+data(iris)
+
+```
+
+# Train the C5.0 decision tree model
+
+```{r}
+set.seed(123)
+irisModel <- train(Species ~ .,
+                   data = iris,
+                   method = "C5.0Tree",
+                   trControl = control1)
+
+```
+
+# Display the tree and model results
+
+```{r}
+summary(irisModel$finalModel)
+print(irisModel$results)
+
+```
+
+# Check the attributes used and their importance
+
+```{r}
+predictors(irisModel)
+varImp(irisModel)
+```
+
+#---> Using in contactlenses dataset
+
+# Load the contact lenses dataset
+
+```{r}
+contactLenses <- read.csv("contactLenses.csv",
+                          header = TRUE,
+                          stringsAsFactors = TRUE)
+
+```
+
+# Train the C5.0 decision tree model
+
+```{r}
+set.seed(123)
+contactModel <- train(contactLenses ~ .,
+                      data = contactLenses,
+                      method = "C5.0Tree",
+                      trControl = control1)
+
+```
+
+# Display the tree and model results
+
+```{r}
+summary(contactModel$finalModel)
+print(contactModel$results)
+
+```
+
+# Check the attributes used and their importance
+
+```{r}
+predictors(contactModel)
+varImp(contactModel)
+```
+
+# Train the model with minCases set to 1
+
+```{r}
+set.seed(123)
+irisModel1 <- train(Species ~ .,
+                    data = iris,
+                    method = "C5.0Tree",
+                    trControl = control1,
+                    control = C5.0Control(minCases = 1))
+
+summary(irisModel1$finalModel)
+print(irisModel1$results)
+predictors(irisModel1)
+varImp(irisModel1)
+```
+
+##Using rpart within caret
+
+#loading the libraries
+
+```{r}
+# Load the required packages
+library(caret)
+library(rpart)
+library(rattle)
+```
+
+```{r}
+control1 <- trainControl(method = "cv", number = 5)
+```
+
+```{r}
+set.seed(123)
+
+rPartMod <- train(
+  class ~ .,
+  data = diabetes,
+  method = "rpart",
+  trControl = control1
+)
+```
+
+```{r}
+summary(rPartMod$finalModel)
+print(rPartMod$results)
+```
+
+```{r}
+fancyRpartPlot(rPartMod$finalModel)
+```
+
+# The decision tree uses plasma glucose (plas) and mass to predict diabetes.
+# Patients with plas < 128 are mostly predicted as tested_negative, while higher values are further classified using mass.
+
+
+#Using rpart (CART) within caret
+
+```{r}
+set.seed(123)
+rPartMod <- train(class ~ .,
+ data = diabetes,
+method = "rpart",
+trControl = control1)
+summary(rPartMod$finalModel)
+print(rPartMod$results)
+fancyRpartPlot(rPartMod$finalModel)
+```
+
+# The decision tree predicts diabetes using plasma glucose and mass.
+# Most patients with plasma glucose below 128 are predicted as tested_negative.
+
+
+##changing the complexity parameter to check variable limits
+
+```{r}
+set.seed(123)
+rPartMod <- train(class ~ .,
+            data = diabetes,
+            method = "rpart",
+            tuneGrid = expand.grid(cp=c(0.01, 0.005, 0.001)),
+           trControl = control1)
+summary(rPartMod$finalModel)
+print(rPartMod$results)
+fancyRpartPlot(rPartMod$finalModel)      
+```
+
+# Lower cp values produce a more complex decision tree with more branches.
+# The model explores smaller improvements when splitting the data, resulting in less pruning.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

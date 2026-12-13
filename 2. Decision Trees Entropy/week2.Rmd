@@ -1,0 +1,564 @@
+---
+title: "week2"
+author: "sid"
+date: "2026-10-19"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## R Markdown
+
+
+#loading the dataset
+
+```{r}
+contactLenses <- read.csv("contactLenses.csv", header = T,
+stringsAsFactors = T)
+
+```
+
+#checking the factor levels
+
+```{r}
+levels(contactLenses$tearProductionRate)
+```
+#merging the data set
+
+```{r}
+newData <- data.frame( age="young", prescription ="myope",
+                       astigmatism="no",
+                       tearProductionRate="very reduced",
+                       contactLenses="no",stringsAsFactors=T)
+
+```
+
+#set of levels for tearProductionRate for newData is 
+
+```{r}
+levels(newData$tearProductionRate)
+
+```
+#Merge the two data sets
+
+```{r}
+contactLenses <- rbind(contactLenses, newData)
+```
+
+#check levels again
+
+```{r}
+levels(contactLenses$tearProductionRate)
+```
+##The two datasets were merged successfully using rbind(), adding one new row to the original dataset. The new category, very reduced , is now included in the factor levels. 
+
+
+#changing the last row's tearProductionRate from "very reduced" to "normal".
+
+```{r}
+contactLenses$tearProductionRate[25] <- "normal"
+
+```
+
+#Check that the values has changed
+
+```{r}
+contactLenses$tearProductionRate <-
+droplevels(contactLenses$tearProductionRate)
+
+```
+
+
+##the values have changed successfully . The new value one in row 25  is normal instead of very reduced 
+
+
+#change the value of row 25 to very reduced
+
+#first step- set the levels
+
+```{r}
+levels(contactLenses$tearProductionRate) <-
+c(levels(contactLenses$tearProductionRate),"very reduced")
+
+```
+
+#second step- change the value in the dataset to this new value
+
+```{r}
+contactLenses$tearProductionRate[25] <- "very reduced"
+```
+
+##The value was changed successfully to "normal", but "very reduced" . however the old category still exists in the factor levels, even though it is no longer used.
+
+```{r}
+str(contactLenses)
+sapply(contactLenses, class)
+```
+
+
+##Install caret and rattle libraries
+
+#load the librarries
+
+```{r}
+library(caret)
+library(rattle)
+
+```
+
+
+```{r}
+library(help = "datasets")
+```
+
+#see the partykit dataset
+
+```{r}
+data("WeatherPlay", package = "partykit")
+WeatherPlay
+```
+
+#To use a dataset from other libraries, the data to be used needs to be specified. 
+
+```{r}
+data("WeatherPlay", package = "partykit")
+```
+
+#viewing the data
+
+
+
+#checking its number of rows and columns
+
+```{r}
+dim(WeatherPlay)
+```
+#finding the attributes
+
+```{r}
+attributes(WeatherPlay)
+```
+#get the number of instances
+
+```{r}
+nrow(WeatherPlay)
+
+```
+
+##Using the algorithm c5.0 tree on Weatherplay dataset 
+
+
+
+```{r}
+myTrainControl <- trainControl(method = "cv", number = 2)
+
+```
+
+
+#set the random seed
+
+```{r}
+set.seed(123)
+```
+
+
+#train the classification model 
+
+```{r}
+c5model <- train(play ~ .,
+           data = WeatherPlay,
+           method = "C5.0Tree",
+           trControl = myTrainControl)
+```
+
+#c5model stores the trained model.
+#play ~ . means predict play using all the other attributes.
+#data = WeatherPlay specifies the dataset.
+#method = "C5.0Tree" selects the classification tree algorithm.
+#trControl = myTrainControl uses the training control created earlier.
+
+
+#check the results
+
+```{r}
+print(c5model$results)
+
+```
+
+## The C5.0 classification tree model was trained on the WeatherPlay dataset using the caret package. The model can be used to predict whether people will play based on the other attributes.
+
+
+##Exercises 1
+
+#1.1 C5rules is similar to C5, only it outputs rules instead. Repeat the exerciseabove, but this time use C5rules. You will need to use "C5.0Rules" in the method field.
+
+
+#setting randon seed
+
+```{r}
+set.seed(123)
+```
+
+#train model using c5.o rules algorithm
+
+```{r}
+c5rulesmodel <- train(
+  play ~ .,
+  data = WeatherPlay,
+  method = "C5.0Rules",
+  trControl = myTrainControl
+)
+```
+
+#displaying the result
+
+```{r}
+print(c5rulesmodel$results)
+```
+##The C5.0Rules algorithm was applied to the WeatherPlay dataset to generate classification rules. Its accuracy can be compared with the C5.0Tree model to identify which performs better.
+
+
+##exercise 2
+
+#2.1The segmentationData Cell attribute does not provide any usefulinformation (just cell number), so it is best if it is not used for prediction.Remove it from the dataset by assigning segmentationData$Cell value NULL.
+
+#load the data set 
+
+```{r}
+data(segmentationData)
+```
+
+#removing the cell attribute
+
+```{r}
+segmentationData$Cell <- NULL
+```
+
+#checking column names
+
+```{r}
+names(segmentationData)
+```
+#checking the dimension
+
+```{r}
+dim(segmentationData)
+```
+##The Cell attribute was removed because it only identifies the cell number and does not provide useful information for predicting the class.
+
+
+##2.2 There is one dataset containing both the training and the testing sets. Thisis shown by the value of attribute Case. The dataset needs to be split into2, the training set and the testing set. Split the dataset into a datasetSTrain containing the training set and a dataset STest containing thetesting set. Tip: to obtain STrain you could use STrain <- subset(segmentationData, Case == "Train")
+
+#creating training datasets 
+
+```{r}
+STrain <- subset(segmentationData, Case == "Train")
+```
+
+#creating the testing datasets
+
+```{r}
+STest <- subset(segmentationData, Case == "Test")
+```
+
+#checking the results
+
+```{r}
+dim(STrain)
+dim(STest)
+```
+
+```{r}
+table(segmentationData$Case)
+```
+##The segmentation dataset was divided into training and testing sets using the Case attribute.
+
+#2.3  These 2 datasets (STrain and STest) now contain a Case attribute which has no information (it is always train for the training set instances and test for the testing set instances, so it can be removed from both (train and test) datasets. Tip: this is similar to the first exercise in this section.
+
+
+```{r}
+STrain$Case <- NULL
+```
+
+```{r}
+STest$Case <- NULL
+```
+
+```{r}
+names(STrain)
+names(STest)
+```
+##The Case attribute was removed from both datasets because it only identifies the training and testing rows and is not needed for classification.
+
+
+#2.4 The dataset is ready to be used. To build a model using the training set and see the results
+
+```{r}
+control2 <- trainControl(method = "cv", number = 5)
+```
+
+```{r}
+set.seed(123)
+```
+
+```{r}
+Smodel <- train(
+  Class ~ .,
+  data = STrain,
+  method = "C5.0Tree",
+  trControl = control2
+)
+```
+
+```{r}
+summary(Smodel$finalModel)
+```
+```{r}
+summary(Smodel$results)
+```
+```{r}
+TestRes <- predict(Smodel, newdata = STest, type = "raw")
+```
+
+```{r}
+confusionMatrix(TestRes, STest$Class)
+```
+#The C5.0 classification tree was trained using the training dataset and evaluated on the testing dataset
+
+
+#2.5 Download the following datasets from CampusMoodle and load them onto R. Use functions to inspect these datasets and find out about theirattributes.• contact Lenses with class contactLenses • diabetes with class 
+
+```{r}
+contactLenses <- read.csv(
+  "contactLenses.csv",
+  header = TRUE,
+  stringsAsFactors = TRUE
+)
+```
+
+
+```{r}
+dim(contactLenses)
+```
+```{r}
+names(contactLenses)
+```
+```{r}
+str(contactLenses)
+```
+
+#2.6 Apply C5.0Trees and C5.0Rules to these datasets and compare the results. Did you get any warning messages? Which algorithm is best?
+
+```{r}
+CLdata <- contactLenses
+names(CLdata) <- trimws(names(CLdata))
+names(CLdata)[names(CLdata) == "contactLenses"] <- "wearsContacts"
+
+CLdata$wearsContacts <- as.factor(CLdata$wearsContacts)
+
+```
+
+#Train the C5.0Tree model
+
+```{r}
+set.seed(123)
+
+contactTree <- caret::train(
+  wearsContacts ~ .,
+  data = CLdata,
+  method = "C5.0Tree",
+  trControl = myTrainControl
+)
+
+print(contactTree$results)
+```
+
+#Train the C5.0Rules model
+
+```{r}
+set.seed(123)
+
+contactRules <- caret::train(
+  wearsContacts ~ .,
+  data = CLdata,
+  method = "C5.0Rules",
+  trControl = myTrainControl
+)
+
+print(contactRules$results)
+
+```
+
+#comparing results
+
+```{r}
+contactTree$results
+contactRules$results
+```
+
+
+#2.7 Apply J48 to the above datasets and compare the results. J48 is adifferent implementation of a decision tree builder based on C4.5 (sosimilar to C5.0). Is it any better than the previous algorithms? Note thatyou can get a tree by using function plot()
+
+
+
+#2.8 Apply CART to the diabetes dataset. CART is another algorithm forimplementing decision trees which uses Gini index instead of informationgain. To apply it, use method "rpart". Assuming you leave the results in avariable called rPartModel the resulting tree can be plotted using fancyRpartPlot(rPartModel$finalModel)
+
+
+```{r}
+library(caret)
+library(rpart)
+library(rattle)
+```
+
+
+
+
+```{r}
+diabetes <- read.csv(
+  "diabetes.csv",
+  header = TRUE,
+  stringsAsFactors = TRUE
+)
+```
+```{r}
+dim(diabetes)
+names(diabetes)
+str(diabetes)
+```
+
+
+```{r}
+set.seed(123)
+
+rPartModel <- train(
+  class ~ .,
+  data = diabetes,
+  method = "rpart",
+  trControl = myTrainControl
+)
+```
+
+```{r}
+print(rPartModel$results)
+```
+
+```{r}
+fancyRpartPlot(rPartModel$finalModel)
+```
+
+##The CART algorithm was applied to the diabetes dataset using the rpart method. The resulting decision tree was plotted, and its accuracy results can be compared with the other algorithms used in the previous exercises.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

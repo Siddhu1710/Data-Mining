@@ -1,0 +1,139 @@
+---
+title: "Week 8"
+author: "Sid"
+date: "2026-11-16"
+output: html_document
+---
+
+```{r warning=FALSE, message=FALSE}
+# Load required packages
+library(mlbench)
+library(caret)
+library(caretEnsemble)
+library(gbm)
+library(rpart)
+library(randomForest)
+library(xgboost)
+library(MASS)
+library(lattice)
+if (interactive()) View(data.frame(Packages = c("caret", "caretEnsemble", "gbm", "rpart", "randomForest", "xgboost")))
+```
+
+```{r}
+# Load and preprocess Ionosphere
+data(Ionosphere, package = "mlbench")
+ionos <- Ionosphere
+ionos <- ionos[, -2]
+ionos$V1 <- as.numeric(as.character(ionos$V1))
+ionos$Class <- factor(ionos$Class, levels = c("good", "bad"), labels = c("Good", "Bad"))
+summary(ionos)
+if (interactive()) View(head(ionos, 20))
+```
+
+# Part 1: Boosting Models
+
+```{r warning=FALSE, message=FALSE}
+# Train C5.0 and alternative boosted models with class probabilities enabled
+control <- trainControl(method = "repeatedcv", number = 10, repeats = 1, classProbs = TRUE)
+
+tunec50Grid <- expand.grid(trials = 1, model = "tree", winnow = FALSE)
+tunec50Boost <- expand.grid(trials = 9, model = "tree", winnow = FALSE)
+
+C5.0.mod <- train(Class ~ ., data = ionos, method = "C5.0", metric = "Accuracy", trControl = control, tuneGrid = tunec50Grid)
+C5.0.modBoost <- train(Class ~ ., data = ionos, method = "C5.0", metric = "Accuracy", trControl = control, tuneGrid = tunec50Boost)
+
+set.seed(123)
+rpart.mod <- train(Class ~ ., data = ionos, method = "rpart", metric = "Accuracy", trControl = control)
+xgb.mod   <- train(Class ~ ., data = ionos, method = "C5.0", metric = "Accuracy", trControl = control)
+gbm.mod   <- train(Class ~ ., data = ionos, method = "gbm", metric = "Accuracy", trControl = control, verbose = FALSE)
+
+res_boost <- resamples(list(C50 = C5.0.modBoost, CART = rpart.mod, C50_Alt = xgb.mod, GBM = gbm.mod))
+summary(res_boost)
+dotplot(res_boost)
+if (interactive()) View(as.data.frame(res_boost$values))
+```
+
+```{r}
+# Extract variable importance
+c5_imp <- row.names(varImp(C5.0.modBoost)$importance)
+cart_imp <- row.names(varImp(rpart.mod)$importance)
+xgb_imp <- row.names(varImp(xgb.mod)$importance)
+gbm_imp <- row.names(varImp(gbm.mod)$importance)
+
+imp_df <- data.frame(C5.0 = c5_imp, CART = cart_imp, XGB = xgb_imp, GBM = gbm_imp)
+knitr::kable(imp_df, caption = "Top 10 Important Variables Across Boosted Models")
+plot(varImp(C5.0.modBoost), top = 10, main = "Variable Importance C5.0", xlab = "Importance", ylab = "Variable")
+if (interactive()) View(imp_df)
+```
+
+# Part 2: Bagging Models
+
+```{r warning=FALSE, message=FALSE}
+# Train bagged models
+set.seed(123)
+treebag.mod <- train(Class ~ ., data = ionos, method = "treebag", metric = "Accuracy", trControl = control)
+rf.mod      <- train(Class ~ ., data = ionos, method = "rf", metric = "Accuracy", trControl = control)
+
+res_bag <- resamples(list(CART = rpart.mod, TreeBag = treebag.mod, RandomForest = rf.mod))
+summary(res_bag)
+dotplot(res_bag)
+if (interactive()) View(as.data.frame(res_bag$values))
+```
+
+```{r warning=FALSE, message=FALSE}
+# Random Forest tuning options
+set.seed(123)
+mtry <- floor(sqrt(ncol(ionos)))
+mtrylist <- c(mtry, mtry + 2, mtry + 4)
+tunegrid <- expand.grid(.mtry = mtrylist)
+
+rf.mod2 <- train(Class ~ ., data = ionos, method = "rf", metric = "Accuracy", trControl = control, tuneGrid = tunegrid, na.action = na.omit)
+rf.mod2$bestTune
+
+set.seed(123)
+rf.mod3 <- train(Class ~ ., data = ionos, method = "rf", metric = "Accuracy", trControl = control, tuneLength = 12, na.action = na.omit)
+rf.mod3$bestTune
+if (interactive()) View(rf.mod3$results)
+```
+
+# Part 3: Stacking Base Models
+
+```{r warning=FALSE, message=FALSE}
+# Create multi-folds and base models
+set.seed(123)
+all3repeats <- createMultiFolds(ionos$Class, k = 10, times = 3)
+stackControl <- trainControl(method = "repeatedcv", number = 10, repeats = 3, savePredictions = 'final', index = all3repeats, classProbs = TRUE)
+
+baseAlgo <- c('lda', 'rpart', 'knn', 'C5.0Tree', 'C5.0Rules')
+baseModels <- caretList(Class ~ ., data = ionos, trControl = stackControl, methodList = baseAlgo)
+
+results <- resamples(baseModels)
+summary(results)
+dotplot(results)
+modelCor(results)
+splom(results)
+if (interactive()) View(as.data.frame(results$values))
+```
+
+```{r warning=FALSE, message=FALSE}
+# Ex5: Redefine base models without C5.0Tree
+baseAlgo2 <- c('lda', 'rpart', 'knn', 'C5.0Rules')
+baseModels2 <- caretList(Class ~ ., data = ionos, trControl = stackControl, methodList = baseAlgo2)
+
+results2 <- resamples(baseModels2)
+summary(results2)
+modelCor(results2)
+if (interactive()) View(as.data.frame(results2$values))
+```
+
+```{r warning=FALSE, message=FALSE}
+# Ex6: Stack with Random Forest and C5.0
+set.seed(123)
+ensembleStackRF <- caretStack(baseModels2, method = "rf", metric = "Accuracy", trControl = stackControl)
+print(ensembleStackRF)
+
+set.seed(123)
+ensembleStackC5 <- caretStack(baseModels2, method = "C5.0", metric = "Accuracy", trControl = stackControl)
+print(ensembleStackC5)
+if (interactive()) View(data.frame(MetaModel = c("RF", "C5.0")))
+```

@@ -1,0 +1,458 @@
+---
+title: "Glioma Grade Prediction Using Clinical and Molecular Mutation Features"
+author: "Siddharth Bhalchandra Patil (2618191)"
+date: "December 2026"
+output: html_document
+---
+
+
+
+```{r setup, include=FALSE}
+
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r libraries, message=FALSE, warning=FALSE}
+
+rm(list=ls())
+library(caret)
+library(rattle)
+library(C50)
+library(naivebayes)
+library(cluster)
+library(RColorBrewer)
+library(scales)
+library(randomForest)
+library(arules)
+```
+
+# 1. Introduction, Problem Definition and Dataset Selection
+
+## 1.1 Introduction
+* This coursework is about prediction of Glioma using Molecular Mutation Features. Glioma is a type of brain tumor from glial cells  commonly found in adults. 
+* This cells include astrocytes, oligodendrocytes and ependymal cells, My dataset merges into two groups LGG(Lower-Grade Glioma) and GBM(Glioblastoma Multiforme) where WHO grades LGG in range 2-3 because it is grows slowly and the patient survives whereas, GBM is graded 4 by WHO because it is the most aggressive form despite of chemotherapy and successful surgeries patient survives about 15 months. 
+* These grades given by WHO matters alot because by grades we can know the intensity of this tumor and can take immediate action and follow-ups for surgeries and chemotherapies as getting it wrong can under treat the GBM or over treats LGG.
+
+## 1.2 Problem Definition
+* In this coursework, the model is trained to sort patients into two groups. The goal is to never memorise the training set because it should predict results well when run on new unseen data. So, to overcome this we keep 20% of the unseen data aside and uses repeated k-fold cross validation to perform well on new data.But these carries the risk of overfitting which means model learns noise in the training dataset and underfitting means where model is too easy to recognize the pattern.
+* The 'Grade' is categorical data so we need to convert it inti factor, as without this step R's caret package would treat the task as regression.
+* In this dataset, there are two classes observed LGG(0) and BGM(1), so the taks becomes binary and it comes with risk of hiding the difference between grade 2 and 3. Also, the binary problem uses a 2x2 confusion matrix and need to choose a positive class.
+
+## 1.3 Dataset Selection
+* The source of this dataset is from CGA (The Cancer Genome Atlas), from its TCGA-LGG and TCGA-GBM projects specially accessed with the permission and it is a private dataset.The data comes from a large US public cancer genomics programme run by the National Cancer Institute (NCI) and the National Human Genome Research Institute (NHGRI). 
+* It profiled thousands of tumours across more than 30 cancer types.
+* There are 839 rows representing patients and 24 columns which represents attributes.
+* Sequencing of tumour data comes from mutation data so each and every gene is marked as mutated or not in that patient's tumor.So, here the target variable is 'Grade'. I chose this dataset because informing about a slow growing tumor (LGG) apart from GBM affects the way of treatment.
+* Also, it is a real medical problem and due to this it's results can be checked against any medical knowledge.This also has a real reason to solve this problem because grading is done with the help of expertise who are lab pathologists and also grading needs a biopsy so instead of manual lab process a model data trained on mutation data can support in lot ways.
+
+## 1.4 Reseach Objectives from IEEE papers: 
+
+| RO  | Research objective | Paper | Covered in |
+|:----|:-------------------|:-----:|:-----------|
+| RO1 | To compare machine learning classifiers for separating LGG from GBM. | [6] | Sections 3, 6.1, 6.2 |
+| RO2 | To test whether ensemble methods improve glioma grading over single models. | [7] | Sections 5.2, 5.3, 6.1 |
+| RO3 | To identify which clinical and mutation features matter most for glioma classification. | [8] | Section 6.3 |
+
+
+
+# 2. Data Understanding and Preparation
+
+## 2.1 Loading and inspecting the data
+
+```{r load-data}
+
+d <- read.csv("TCGA_InfoWithGrade.csv", header=T, stringsAsFactors=T)
+d$Grade <- as.factor(d$Grade)
+```
+
+```{r inspect}
+
+head(d, n = 3)
+tail(d, n = 3)
+dim(d)
+names(d)
+summary(d)
+```
+
+## 2.2 Class distribution
+
+```{r class-distribution}
+
+table(d$Grade)
+```
+
+## 2.3 Training and testing split
+
+```{r split}
+
+set.seed(123)
+validation_index <- createDataPartition(d$Grade, p=0.80, list=FALSE)
+
+Validate <- d[-validation_index,]
+
+traindata <- d[validation_index,]
+```
+
+```{r control}
+
+ctrl <- trainControl(method="repeatedcv", number=10, repeats=3)
+```
+
+# 3. Classification and Predictive Modelling
+
+## 3.1 Decision Tree: C5.0
+
+```{r c5tree}
+
+set.seed(123)
+mod.c5t <- train(Grade~., data=traindata, method="C5.0Tree", trControl=ctrl)
+print(mod.c5t$results)
+print(mod.c5t)
+print(mod.c5t$finalModel)
+summary(mod.c5t)
+confusionMatrix.train(mod.c5t, norm="none")
+```
+* The model uses the 80% training split on 672 samples with 23 predictors and two classes.
+* The k-fold cross validation performs 10-folds cross validation repeating 3 times which resulted in 87% accuracy and a kappa of 0.73.
+* The decision tree has seven leaves out of which the most important feature is the root split and IDH1 is the one of them.IDH1 is used for 100%of most of the cases as every patient passes through this root split. Without IDH1 mutation, patients are classified as GBM.
+* Age_at_diagnosis gives information that GBM is more common in older patients aged 60years.
+* The model achieved 11.9% of training error so the training accuracy becomes 88.1%. 86.7% is the CV accuracy. There is a little overfitting because of gap of 1.4% but the tree generalises and handles it well.
+
+
+## 3.2 Decision Tree: rpart (CART)
+
+```{r rpart}
+
+set.seed(123)
+mod.cart <- train(Grade~., data=traindata, method="rpart", trControl=ctrl)
+print(mod.cart$results)
+print(mod.cart)
+print(mod.cart$finalModel)
+summary(mod.cart)
+fancyRpartPlot(mod.cart$finalModel)
+confusionMatrix.train(mod.cart, norm="none")
+```
+* Using 10-fold cross-validation repeating three times, the CART model was set to tuned over three parameters and The best value was the cp which was 0.007 and it gave accuracy of 86.2% and a Kappa of 0.72, whereas cp with 0.63 has reduced the accuracy to 68.6% which showed that the data is underfitted. 
+* The final tree represents 3 leaves and 2 splits  
+* In the node the IDH1 root split says 48% of patients is 94% LGG whereas 79% GBM are classified without mutation.                          
+* The model therefore was reduced to the rule:  "IDH-mutant → LGG, IDH-wildtype → GBM", which agrees with the WHO classification of the glioma dataset. 
+* Overall, 90.7% GBM cases were correctly identified by the the CART in the cross-validation and it missed fewer GBM's than C5.0. Although CART is appropriate for clinical decision support because of only two features which makes it highly interpretable.
+
+## 3.3 k-Nearest Neighbours
+
+```{r knn}
+
+set.seed(123)
+mod.knn <- train(Grade~., data=traindata,
+  method="knn", tuneGrid=expand.grid(k=1:20),
+  preProcess=c("range"), trControl=ctrl)
+print(mod.knn)
+plot(mod.knn, type="p")
+confusionMatrix.train(mod.knn, norm="none")
+```
+
+* Due to overfitting, the Accuracy was lowest at k = 1 at 0.80 ,  the values also increases by 0.86 at k=11 with highest k numbers. 
+* 92% of GBM cases were identified and missed fewer GBMs which are 68  than C5.0 or CART. KNN gives no explicit rules, so it is less interpretable for medical support decisions
+
+
+## 3.4 Naive Bayes
+
+```{r nb}
+
+tunegrid = expand.grid(usekernel = c(TRUE, FALSE),
+  laplace = c(0,0.5,1),
+  adjust = c(0.75, 1, 1.25,1.5))
+set.seed(123)
+mod.nb <- train(Grade ~., traindata,
+  method = "naive_bayes", na.action = na.omit,
+  tuneGrid = tunegrid, trControl = ctrl)
+print(mod.nb)
+confusionMatrix.train(mod.nb, norm="none")
+```
+
+* Once the class is known, the class assumes that every feature is independent of each other and this is called "naive". Using Naive Baye's, the model was able to work out the probability that a patient has LGG or BGM by picking the most likely class.
+* From above 24 combinations we obtained by tuning, 'usekernel(FALSE) gave an accuracy of 0.837 and 'usekernel(TRUE)' gave an accuracy of about 0.79. 
+* There were no zero-frequency problems so the Laplace smoothing had no effect.Althoughm, this model missed few GBM cases (67) and also it produced the most false alarms as we can observe there were 261 LGG cases that were predicted as BGM so due to this it makes the weakest classifier overall.
+
+
+# 4. Clustering and Association-Rule Mining
+
+## 4.1 Clustering
+
+```{r cluster-prep}
+
+glioma <- d
+glioma$Grade <- NULL
+prepGlioma <- preProcess(glioma,
+  method = c("center", "scale", "pca"))
+glioma2 <- predict(prepGlioma, newdata = glioma)
+```
+
+```{r cluster-k}
+
+set.seed(1)
+wss <- NULL
+for (i in 2:15)
+  wss[i] <- sum(kmeans(glioma2, centers=i, nstart=100,
+  iter.max=1000)$withinss)
+plot(1:15, wss, type="b", xlab="k= Number of Clusters", ylab="Within groups sum of squares")
+
+set.seed(1)
+sil <-NULL
+for (i in 2:15)
+{
+  res <- kmeans(glioma2, centers = i, nstart = 25)
+  ss <- silhouette(res$cluster, dist(glioma2))
+  sil[i] <- mean(ss[, 3])
+}
+plot(1:15, sil, type="b", xlab="k= Number of Clusters", ylab="Average silhouette")
+```
+
+```{r kmeans}
+
+set.seed(1)
+km <- kmeans(glioma2, 4, nstart=25, iter.max=1000)
+palette(alpha(brewer.pal(9,'Set1'), 0.5))
+plot(glioma2, col=km$clust, pch=16)
+sort(table(km$clust))
+clust <- names(sort(table(km$clust)))
+boxplot(d$Age_at_diagnosis ~ km$cluster,
+  xlab='Cluster', ylab='Age_at_diagnosis',
+  main='Age_at_diagnosis by Cluster')
+```
+ 
+* Before k-means clustering, the data was reduced and scaled after removing the class label.No clear elbow is seen in the elbow plot and the silhouette scores  are also low around 0.14–0.25, this indicates weaker cluster structure
+* Uneven clusters were observed between 27-420 patients varyinbg by age.Among above all cluster 1 is the youngest and cluster 2 is the oldest. However, method is not ideal. 
+
+
+# 5. Imbalanced Learning and Meta/Ensemble Learning
+
+## 5.1 Checking the imbalance
+
+```{r imbalance}
+
+confusionMatrix.train(mod.c5t, norm="none")
+confusionMatrix.train(mod.cart, norm="none")
+```
+
+From above output , it can be clearly seen that class is mildly imablance where LGG is 58% and BGM is 42%.
+
+## 5.2 Boosting: C5.0 with and without boosting
+
+```{r boosting}
+
+tunec50Grid <- expand.grid(trials = 1,
+  model = "tree",
+  winnow = FALSE)
+
+tunec50Boost <- expand.grid(trials = 9,
+  model = "tree",
+  winnow = FALSE)
+set.seed(123)
+C5.0.mod <- train(Grade~., data=traindata, method="C5.0", metric="Accuracy",
+  trControl=ctrl, tuneGrid=tunec50Grid)
+set.seed(123)
+C5.0.modBoost <- train(Grade~., data=traindata, method="C5.0",
+  metric="Accuracy", trControl=ctrl, tuneGrid=tunec50Boost)
+C5.0.mod
+C5.0.modBoost
+confusionMatrix.train(C5.0.mod, norm="none")
+confusionMatrix.train(C5.0.modBoost, norm="none")
+```
+
+* It seems boosting has overfitted noisiness in data rather than adding useful information, this has happened due to the dominance of IDH1 pattern on the data.     
+
+## 5.3 Bagging: bagged CART and Random Forest
+
+```{r bagging}
+
+set.seed(123)
+bcart.mod <- train(Grade~., data=traindata, method="treebag", metric="Accuracy", trControl=ctrl)
+
+set.seed(123)
+rf.mod <- train(Grade~., data=traindata, method="rf", metric="Accuracy", trControl=ctrl)
+
+set.seed(123)
+mtry <- floor(sqrt(ncol(traindata)))
+mtrylist <- c(mtry, mtry+2, mtry+4)
+tunegrid <- expand.grid(.mtry=mtrylist)
+rf.mod2 <- train(Grade~., data=traindata,
+  method="rf", metric="Accuracy", trControl=ctrl,
+  tuneGrid=tunegrid, na.action=na.omit)
+print(rf.mod2)
+
+set.seed(123)
+rf.mod3 <- train(Grade~., data=traindata,
+  method="rf", metric="Accuracy", trControl=ctrl,
+  tuneLength=12, na.action=na.omit)
+print(rf.mod3)
+
+confusionMatrix.train(bcart.mod, norm="none")
+confusionMatrix.train(rf.mod, norm="none")
+confusionMatrix.train(rf.mod2, norm="none")
+confusionMatrix.train(rf.mod3, norm="none")
+```
+
+* The model has missed the few GBM cases among the 76 ensembles. As trees become similar and all split was on IDH1, accuracy fell as mtry increased reaching to 0.83 at mtry = 23.But with mtry= 2 the model acheieved the highest Cv accuracy of 0.8695.
+
+
+# 6. Comparative Evaluation and Critical Discussion
+
+## 6.1 Cross-validation comparison
+
+```{r resamples}
+
+results <- resamples(list(C5Tree=mod.c5t, CART=mod.cart, kNN=mod.knn, NaiveBayes=mod.nb,
+  C5.0=C5.0.mod, boostedC5Tree=C5.0.modBoost, bagCART=bcart.mod, RF=rf.mod))
+summary(results)
+scales <- list(x=list(relation="free"), y=list(relation= "free"))
+dotplot(results, scales=scales, conf.level = 0.95)
+bwplot(results)
+```
+
+* This cross validation comparison showed K-nearest neighbor, random Forest and C5.0 performed equally which means accuracy was around 0.867–0.869 and it had overlapping distributions and by this we can say no model was significantly better but among all bagged CART and Naive Bayes were observed as least stable and weaker models.
+
+
+## 6.2 Test-set predictions and confusion matrices
+
+```{r test-evaluation}
+
+predictions <- predict(mod.c5t, Validate)
+confusionMatrix(predictions, Validate$Grade)
+
+predictions <- predict(mod.cart, Validate)
+confusionMatrix(predictions, Validate$Grade)
+
+predictions <- predict(mod.knn, Validate)
+confusionMatrix(predictions, Validate$Grade)
+
+predictions <- predict(mod.nb, Validate)
+confusionMatrix(predictions, Validate$Grade)
+
+predictions <- predict(C5.0.mod, Validate)
+confusionMatrix(predictions, Validate$Grade)
+
+predictions <- predict(C5.0.modBoost, Validate)
+confusionMatrix(predictions, Validate$Grade)
+
+predictions <- predict(bcart.mod, Validate)
+confusionMatrix(predictions, Validate$Grade)
+
+predictions <- predict(rf.mod, Validate)
+confusionMatrix(predictions, Validate$Grade)
+```
+*SUMMARY:
+
+1)C5.0 tree:
+In C5.0 tree, it achieved Accuracy of 0.856 with 95% CI : (0.7938, 0.9057) and a  Kappa of  0.710. This model missed 8 GBM  called 16 LGG GBM. There is no significant bias and gave identical results with trials = 1
+
+2)CART:
+In CART Accuracy was achieved around 0.868 with 95% CI : (0.8074, 0.9156) and a Kappa of 0.736. This model missed 5 GBM called 17 LGG GBM. There was significant lean towards predicting GBM.
+
+3)kNN (k = 14):
+In kNN, Accuracy is around  0.874 with 95% CI : (0.814–0.920) and Kappa value of  0.746 and it is the highest of all.This model missed 6 GBM called 15 LGG GBM. No significant bias was observed.
+
+4)Naive Bayes:
+In Naive Bayes the Accuracy is around  0.814 with 95% CI : (0.747–0.870) and Kappa of 0.635 which is the lowest. There is strong significant bias towards GBM.
+ 
+5)Boosted C5.0 (9 trials):
+In Boosted C5.0 the model achieved Accuracy of around 0.838 with 95% CV: (0.774–0.891) and a Kappa 0.671. This model missed 11 GBM the most of any model.As compared to C5.0 tree it is the worst.
+
+6)Bagged CART:
+In this, the model achieved an Accuracy of around 0.850 with 95% CI: (0.787–0.901) and a  Kappa of 0.697. Bagged CART has missed 9 BGM called 16 LGG BGM.It is worst than single CART.
+
+7)Random Forest:
+Random Forest has around Accuracy of 0.868  with 95% CI: (0.807–0.916) and Kappa of 0.735.It has missed 6 GBM called 16 LGG BGM.It is one of the best ensemble model
+
+Overall, KNN is the best with Random Forest and CART very closely.As there is no evidence that which model is better because the confidence intervals overlaps. The most based is the NIave Bayes because it catches the GBM very well but there is risk that it may mislabel many LGG. CART gave best trade-off between accuracy and inter pretability.
+
+
+## 6.3 Variable importance
+
+```{r varimp}
+
+importance <- varImp(rf.mod)
+plot(importance)
+plot(varImp(mod.c5t), top=10, main="Variable importance - C5.0", xlab="importance", ylab=
+"Variable")
+plot(varImp(mod.cart), top=10,main="Variable importance - CART", xlab="importance", ylab=
+"Variable")
+```
+* In cross-validation, random forest scored 0.8685 (0.8695 at mtry = 2), followed closely by kNN (0.8675, k = 14), C5.0 (0.8671) and CART (0.8621). Boosted C5.0 reached 0.8586, while Naive Bayes (0.8373) and bagged CART (0.8363) were the lowest
+* The dataset has 839 patients, 487 with LGG and 352 with GBM, giving a no information rate of 0.5808. It was split into 672 training and 167 test cases, and the models were trained using 10-fold cross-validation repeated 3 times
+* On the test set, kNN performed best with 0.8743, followed by CART and random forest (both 0.8683), C5.0 (0.8563), bagged CART (0.8503), boosted C5.0 (0.8383) and Naive Bayes (0.8144). C5.0 used IDH1 for 100% of cases, then IDH2 (52.08%), ATRX (49.11%), NF1 (45.98%), age (5.95%) and GRIN2A (3.13%)
+
+
+
+
+# 7. Conclusion
+
+* The coursework was aimed for prediction of glioma by separating LGG (Lower grade glioma) from GBM (Glioblastoma), using medical data and gene mutation data of consisting records of 839 patients of TCGA. To keep missed GBM cases low, achieve balanced accuracy, high Kappa , the succes criteria were to clearly beat the no information rate which was 58%.
+* The main success criteria was met by all the seven classifiers. Every model scored well above 58% no information rate with p < 0.001. The KNN model with k=14 performed best achieving balanced accuracy of 0.88 with accuracy of 0.874 and a kappa of 0.746. By applying cross validation, the three models - Random Forest, KNN and C5.0 are almost equal because the confidence intervals of the top model overlapped heavily.
+* Ensemble methods like boosting and bagged CART  gave no improvement over single model. 
+* The class imbalance is 58:42 which was mild, and the models identified about 90% of GBM cases in CV, so re-sampling was not required.
+* The most important key feature was the IDH1 mutation because it formed the root split for both the decision trees and it is used for 100% of cases in C5.0. The Cart tree achieved 86.8% testing accuracy using just IDH1 and IDH2 with 3 leaves only.As missing GBM which is the most aggressive grade of tumor and it is considered as the most important error but  CART missed only 5 of the 70 GBM cases among all the models because of this it missed fewer GBM , so such a model could  fully support clinical decision-making , but it should complement Histopathological diagnosis rather than replace it. 
+
+
+
+
+# 8. References
+
+* [1] E. Tasci, K. Camphausen, A. V. Krauze, and Y. Zhuge, "Glioma Grading Clinical and Mutation Features," UCI Machine Learning Repository, 2022. [Online]. Available: https://doi.org/10.24432/C5R62J
+
+  [2] E. Tasci, Y. Zhuge, H. Kaur, K. Camphausen, and A. V. Krauze, "Hierarchical voting-based feature selection and ensemble learning model scheme for glioma grading with clinical and molecular characteristics," Int. J. Mol. Sci., vol. 23, no. 22, Art. no. 14155, 2022.
+
+  [3] D. N. Louis et al., "The 2021 WHO classification of tumors of the central nervous system: A summary," Neuro-Oncology, vol. 23, no. 8, pp. 1231–1251, 2021.
+
+  [4] M. Kuhn, "Building predictive models in R using the caret package," J. Stat. Softw., vol. 28, no. 5, pp. 1–26, 2008.
+
+  [5] L. Breiman, "Random forests," Mach. Learn., vol. 45, no. 1, pp. 5–32, 2001.
+
+
+# 9. Acknowledge of GenAI use: 
+
+•	I acknowledge use of Claude from https://www.claude.ai to help me complete my assessment in the following ways: 
+
+o	To help me search for literature related to my assessment.
+o	To help me generate ideas and/or potential topics for my assessment.
+o	To help me create a structured outline for my assessment.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

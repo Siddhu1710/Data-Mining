@@ -1,0 +1,303 @@
+---
+title: "week1"
+author: "sid"
+date: "2026-10-05"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## R Markdown
+
+
+```{r}
+caseID <- c("C1", "C2", "C3", "C4")
+problem <- c("theft", "robbery", "assault", "robbery")
+solved <- c(TRUE, TRUE, FALSE, TRUE)
+courtDays <- c(3,2,1,14)
+courtCases <-
+data.frame(caseID, problem, solved, courtDays, stringsAsFactors=T)
+```
+
+```{r}
+View(courtCases)
+```
+##The courtCases data frame was successfully created and displayed in table format. It shows different cases, their problem types, whether they were solved, and the number of days spent in court.
+
+```{r}
+mynums <- matrix(data= c(1:18), nrow=6,ncol=3)
+mynums
+```
+##converting above matrix into dataframes
+```{r}
+mynumsDF <- as.data.frame(mynums)
+View(mynumsDF)
+```
+
+##Adding rows 
+```{r}
+my1stNums <- matrix(data= c(1:18), nrow=6,ncol=3)
+my1stNumsDF <- as.data.frame(my1stNums, stringsAsFactors=T)
+my2ndNums <- matrix(data= c(24:47), nrow=8,ncol=3)
+my2ndNumsDF <- as.data.frame(my2ndNums, stringsAsFactors=T)
+```
+```{r}
+allNumsDF <- rbind(my1stNumsDF,my2ndNumsDF)
+```
+```{r}
+View(allNumsDF)
+```
+##The two data frames were successfully combined using rbind(). The rows of the second data frame were added below the first to create one data frame containing 14 rows and 3 columns.
+
+##Adding columns
+```{r}
+someNums <- data.frame(c(1:10), c(101:110))
+names(someNums) <- c("firstNum","secondNum")
+```
+```{r}
+someNums$addition <- someNums$firstNum + someNums$secondNum
+```
+```{r}
+someNums$greater4 <- someNums$firstNum >4
+```
+```{r}
+View(someNums)
+```
+##creating a data from a file
+```{r}
+consumptionDMData <-
+read.csv("/Users/siddharthpatil/Data Science/Data Mining/week 1/datasets/consumptionDM.csv", header=T,
+stringsAsFactors=T)
+```
+```{r}
+View(consumptionDMData)
+```
+
+##create data frames with no heading
+```{r}
+labor <- read.csv("/Users/siddharthpatil/Data Science/Data Mining/week 1/datasets/labor.csv", header = FALSE, stringsAsFactors=T)
+```
+```{r}
+names(labor) <- c('duration' , 'wage-increase-first-year',
+'wage-increase-second-year', 'wage-increase-third-year' ,
+'cost-of-living-adjustment', 'working-hours' , 'pension',
+'standby-pay', 'shift-differential' , 'education-allowance' ,
+'statutory-holiday', 'vacation', 'longterm-disability-assistance' ,
+'contribution-to-dental-plan' ,'bereavement-assistance' ,
+'contribution-to-health-plan', 'class')
+```
+```{r}
+View(labor)
+```
+##file was loaded without column headings, and meaningful column names were added to make the data easier to understand.
+
+
+
+```{r}
+data()
+```
+
+```{r}
+data(BOD)
+```
+
+```{r}
+View(BOD)
+```
+
+```{r}
+#To check its type, i.e. that it is a data.frame
+class(BOD)
+#Another dataset is the co2 dataset. To inspect the first 3 rows of the co2 dataset
+head(CO2, n = 3)
+#To inspect the last 3 rows of the co2 dataset
+tail(CO2, n = 3)
+#To check the number of columns of the co2 dataset
+ncol(CO2)
+#To check the number of rows of the co2 dataset
+nrow(CO2)
+#To check both rows and columns use
+dim(CO2)
+#Extracting information from a data frame
+#To get the column names
+names(CO2)
+#To get column and row names
+attributes(CO2)
+#To get a good idea of the characteristics of a dataset use
+summary(CO2)
+#To get all the values in a column use the name of the data frame followed by $ and the name of the column.
+#CMM510 Data Mining
+#© Robert Gordon University
+#For example, to get all the values for the Treatment column in the CO2 dataset
+CO2$Treatment
+#To get a dataset like CO2 but with only the 4th (“conc”) column
+CO2fourth <- CO2[,4]
+#To get a dataset like CO2 but with only the 3rd and 4th columns
+CO2thirdFourth <- CO2[,c(3,4)]
+#To get a dataset like CO2 but with only rows 10 to 20
+CO2Rows10to20 <- CO2[c(10:20),]
+#Combining both
+CO2extract <- CO2[c(10:20),c(3,4)]
+#Excluding specific rows and columns - building a dataset from specific columns and rows
+#To get a dataset like CO2 but with no Treatment column (the 3rd one)
+CO2NoTreat <- CO2[,-3]
+#To get a dataset like CO2 but excluding rows 4 to 9
+CO2NoRows4to9 <- CO2[-c(4:9),]
+#Combining both
+CO2NoTreatNoRows4to9 <- CO2[-c(4:9),3]
+#Instance (observation) selection
+#Assume that we want instances where the Treatment is “chilled”.
+CO2chilled <- subset(CO2, Treatment =="chilled")
+#Column Treatment is useless (all values are the same) so can be deleted.
+CO2chilled$Treatment <- NULL
+#We want to use CO2 data, but only where the treatment is chilled and the uptake is at least 30.
+CO2selectedVals <- subset(CO2, Treatment =="chilled" & uptake >=30)
+#Column deletion
+#Column Treatment is useless (all values are the same) so can be deleted.
+CO2selectedVals$Treatment <- NULL
+```
+
+
+#exercises
+
+#1
+
+```{r}
+courses <- data.frame(
+  course = c("Data Science", "Cyber Security", "IT", "Digital media"),
+  module1 = c("analytics", "ethical hacking", "databases", "3D animation"),
+  credits1 = c(15, 15, 20, 30),
+  module2 = c("project", "forensics", "Java programming", "perception"),
+  credits2 = c(45, 15, 20, 12),
+  stringsAsFactors = TRUE
+)
+courses
+```
+
+#2
+
+```{r}
+new_course <- data.frame(
+  course = "Networks",
+  module1 = "CISCO CCNA",
+  credits1 = 25,
+  module2 = "Operating systems",
+  credits2 = 40,
+  stringsAsFactors = TRUE
+)
+
+courses <- rbind(courses, new_course)
+courses
+```
+
+#3
+
+```{r}
+courses$total <- courses$credits1 + courses$credits2
+courses
+```
+
+#4
+
+```{r}
+courses$pgcert <- courses$total >= 60
+courses
+```
+
+#5
+
+```{r}
+courses_at_least_20 <- subset(courses, credits1 >= 20 | credits2 >= 20)
+courses_at_least_20
+```
+
+#6
+
+```{r}
+courses_no_db <- subset(courses, module1 != "databases" & module2 != "databases")
+courses_no_db
+```
+
+#7
+
+```{r}
+lenses <- read.csv("contactLenses.csv", header = TRUE, stringsAsFactors = TRUE)
+```
+
+#8
+
+```{r}
+head(lenses, n = 4)
+```
+
+#9
+
+```{r}
+tail(lenses, n = 3)
+```
+
+#10
+
+```{r}
+# Check data structure and types
+str(lenses)
+
+# Check summary characteristics
+summary(lenses)
+
+# Check total count of missing (NA) values across the entire dataset
+sum(is.na(lenses))
+
+# Or check missing values per column
+colSums(is.na(lenses))
+```
+
+#11
+
+```{r}
+# If the column was read as a Factor, add the new level first if not already present
+if (is.factor(lenses$age)) {
+  levels(lenses$age) <- c(levels(lenses$age), "pre-presbyopic")
+}
+
+lenses$age[3] <- "pre-presbyopic"
+```
+
+
+#12
+
+```{r}
+lenses$tearproductionRate <- NULL
+```
+
+
+#13
+
+```{r}
+names(lenses)[names(lenses) == "contactLenses"] <- "recommendation"
+```
+
+
+```{r}
+lenses$astigmatism <- ifelse(lenses$astigmatism == "yes", 1, 0)
+```
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

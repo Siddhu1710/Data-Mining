@@ -1,0 +1,369 @@
+---
+title: "week 9"
+author: "sid"
+date: "2026-11-23"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## R Markdown
+
+
+
+#loading the packages 
+
+```{r}
+library(naivebayes)
+library(caret)
+library(mlbench)
+library(partykit)
+```
+
+
+
+```{r}
+contactLenses <- read.csv("contactLenses.csv", header=T,
+stringsAsFactors = TRUE)
+```
+
+#Setting up the train control to 2 repeats or 5-fold cross validation 
+
+```{r}
+ctrl <- trainControl(method="repeatedcv", number=5, repeats=2)
+set.seed(123)
+```
+
+ 
+
+```{r}
+NBmodCL <- train(contactLenses ~., contactLenses,
+method = "naive_bayes", na.action = na.omit,
+trControl = ctrl)
+```
+
+
+
+```{r}
+confusionMatrix(NBmodCL)
+```
+
+
+
+```{r}
+print(NBmodCL)
+```
+
+# From above results , the Naive Bayes model achieved 63% accuracy and it predicted 3 classes : hard , none and soft . It mostly predicted the none classes and it struggles to identify the hard and soft classes which is why we can see the kappa value is low which is 0.057.
+
+
+#looking at table probabilities 
+
+```{r}
+NBmodCL$finalModel
+```
+
+#the dataset has been converted to numeric by converting nominal attributes into a set of attributes (dummy variables) with binary values.
+
+
+
+```{r}
+set.seed(123)
+inTrain <- createDataPartition(y = contactLenses$contactLenses,
+p = .67, list = FALSE)
+trainingCL <- contactLenses[inTrain,]
+testingCL <- contactLenses[-inTrain,]
+```
+
+
+```{r}
+testingCLnoClass <- testingCL
+testingCLnoClass$contactLenses <- NULL
+```
+
+
+```{r}
+nbCL <- naive_bayes(contactLenses ~ ., trainingCL, laplace=1)
+```
+
+
+
+```{r}
+summary(nbCL)
+nbCL
+```
+
+#from above we can see that it trained 18 samples with Laplace smoothing set to 1 to avoid 0 probabilities and it shows none is the most common class overall at 61% and the table shows clear patterns like reduced tear rate production and astigmatism.
+
+
+
+```{r}
+predict(nbCL,testingCLnoClass,type="prob")
+```
+
+
+```{r}
+resCL <- predict(nbCL,testingCLnoClass,type="class")
+resCL
+```
+
+
+```{r}
+# confusion matrix with predicted class vs. real class
+confusionMatrix(resCL, testingCL$contactLenses)
+```
+
+#On the test set, the model got 4 out of 6 predictions right, giving an accuracy of 66.7% and a Kappa of 0.5. It correctly predicted the "hard" and "soft" cases, with the only mistakes being two "none" cases misclassified as "hard".
+
+```{r}
+nbw <- naive_bayes(contactLenses ~ ., contactLenses, laplace=1)
+summary(nbw)
+nbw
+```
+
+#EXERCISES
+
+#1. 
+
+
+
+```{r}
+tunegrid <- expand.grid(laplace = 1, usekernel = FALSE, adjust = FALSE)
+
+NBmodW <- train(contactLenses ~ ., data = trainingCL,
+                method = "naive_bayes",
+                trControl = trainControl(method = "none"),
+                na.action = na.omit,
+                tuneGrid = tunegrid)
+
+res <- predict(NBmodW, newdata = testingCL, type = "raw")
+confusionMatrix(res, testingCL$contactLenses)
+```
+
+#Running Naive Bayes inside `caret` gave the exact same results as running it outside `caret`, with 66.7% accuracy and a Kappa of 0.5. it predicted "hard" and "soft" accurately, only misclassifying two "none" cases as "hard".
+
+#Part2: Repeating with multiple tuneGrid options
+
+```{r}
+tunegrid <- expand.grid(usekernel = c(TRUE, FALSE),
+                        laplace = c(0, 0.5, 1),
+                        adjust = c(0.75, 1, 1.25, 1.5))
+
+NBmodW2 <- train(contactLenses ~ ., data = trainingCL,
+                 method = "naive_bayes",
+                 trControl = ctrl,
+                 na.action = na.omit,
+                 tuneGrid = tunegrid)
+
+res2 <- predict(NBmodW2, newdata = testingCL, type = "raw")
+confusionMatrix(res2, testingCL$contactLenses)
+```
+
+#The model produced the exact same test results as before, with 66.7% accuracy and a Kappa of 0.5. The predictions didn't change, as it still misclassified two "none" cases as "hard" while getting "hard" and "soft" right.
+
+
+#Repeat the above exercise but this time use the following tuneGrid so that more options are tested.
+#tunegrid = expand.grid(usekernel = c(TRUE, FALSE),
+#laplace = c(0,0.5,1),
+#adjust = c(0.75, 1, 1.25,1.5))
+
+```{r}
+tunegrid = expand.grid(usekernel = c(TRUE, FALSE),
+                       laplace = c(0, 0.5, 1),
+                       adjust = c(0.75, 1, 1.25, 1.5))
+
+set.seed(123)
+NBmodW2 <- train(contactLenses ~ ., data = trainingCL,
+                 method = "naive_bayes",
+                 trControl = ctrl,
+                 na.action = na.omit,
+                 tuneGrid = tunegrid)
+
+# Check which tuning parameters were selected
+print(NBmodW2)
+
+# Predict on the testing set and check confusion matrix
+res2 <- predict(NBmodW2, newdata = testingCL, type = "raw")
+confusionMatrix(res2, testingCL$contactLenses)
+```
+
+
+#2. 
+
+```{r}
+# 1. One-hot encode the training and testing sets using dummyVars
+dummies <- dummyVars(contactLenses ~ ., data = trainingCL, fullRank = TRUE)
+
+trainingCL_ohe <- data.frame(predict(dummies, newdata = trainingCL))
+trainingCL_ohe$contactLenses <- trainingCL$contactLenses
+
+testingCL_ohe <- data.frame(predict(dummies, newdata = testingCL))
+```
+
+
+```{r}
+# 2. Apply Naive Bayes outside caret to the one-hot encoded training set
+nbCL_ohe <- naive_bayes(contactLenses ~ ., trainingCL_ohe, laplace = 1)
+```
+
+
+```{r}
+# 3. Check probabilities and compare with the caret model from Exercise 1
+nbCL_ohe
+NBmodW$finalModel
+```
+
+
+```{r}
+# 4. Test the model on the test set and compare with Exercise 1
+resCL_ohe <- predict(nbCL_ohe, testingCL_ohe, type = "class")
+confusionMatrix(resCL_ohe, testingCL$contactLenses)
+```
+
+
+#3. 
+
+```{r}
+library(partykit)
+data(WeatherPlay)
+```
+
+
+```{r}
+# Set up train control and seed
+ctrl <- trainControl(method = "repeatedcv", number = 5, repeats = 2)
+set.seed(123)
+```
+
+
+```{r}
+# Run Naive Bayes within caret
+NBmodWP <- train(play ~ ., WeatherPlay,
+                 method = "naive_bayes",
+                 na.action = na.omit,
+                 trControl = ctrl)
+```
+
+
+```{r}
+# Check accuracy and results
+confusionMatrix(NBmodWP)
+print(NBmodWP)
+```
+
+# On the WeatherPlay dataset, the Naive Bayes model got an average accuracy of 57.1% and a low Kappa of 0.21 across the 14 samples. It struggles to predict the "yes" class properly, frequently misclassifying actual "yes" cases as "no" .
+
+
+#4. 
+
+
+```{r}
+library(caret)
+library(partykit)
+data(WeatherPlay)
+```
+
+
+```{r}
+# Same trainControl as page 1
+ctrl <- trainControl(method = "repeatedcv", number = 5, repeats = 2)
+```
+
+
+```{r}
+# 1. Naive Bayes
+set.seed(123)
+NBmodWP <- train(play ~ ., data = WeatherPlay,
+                 method = "naive_bayes", na.action = na.omit, trControl = ctrl)
+```
+
+
+```{r}
+# 2. Decision Tree (rpart)
+set.seed(123)
+DTmodWP <- train(play ~ ., data = WeatherPlay,
+                 method = "rpart", na.action = na.omit, trControl = ctrl)
+```
+
+
+```{r}
+# 3. K-Nearest Neighbors (knn)
+set.seed(123)
+KNNmodWP <- train(play ~ ., data = WeatherPlay,
+                  method = "knn", na.action = na.omit, trControl = ctrl)
+```
+
+
+```{r}
+# 4. Random Forest (rf)
+set.seed(123)
+RFmodWP <- train(play ~ ., data = WeatherPlay,
+                 method = "rf", na.action = na.omit, trControl = ctrl)
+```
+
+
+```{r}
+# Collect and compare resamples
+resultsWP <- resamples(list(NB = NBmodWP, DT = DTmodWP, KNN = KNNmodWP, RF = RFmodWP))
+summary(resultsWP)
+bwplot(resultsWP)
+```
+
+
+```{r}
+# Check statistical significance of the differences
+diffsWP <- diff(resultsWP)
+summary(diffsWP)
+```
+
+
+# Looking at the boxplots, all four models perform pretty similarly, though Naive Bayes has a slightly higher Kappa score. Since all the p-values are 1 (well above 0.05), there is no real statistical difference between any of the models here.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

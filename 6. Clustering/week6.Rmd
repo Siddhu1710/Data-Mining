@@ -1,0 +1,628 @@
+---
+title: "week6"
+author: "sid"
+date: "2026-11-02"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## R Markdown
+
+
+#loading the libraries 
+
+```{r}
+library(caret)
+library(RColorBrewer)
+library(scales)
+library(cluster)
+library(rgl)
+library(pvclust)
+library(fpc)
+library(rattle)
+```
+
+#Delta dataset contains data about a number of aircrafts used by Delta airlines.
+
+```{r}
+delta <- read.csv(file="delta.csv", header=T, sep=",", row.names=1)
+```
+
+#pre-procesing
+
+
+#this code performs data  pre-processing 
+```{r}
+prepDelta <- preProcess(delta, 
+                        method = c("center", "scale", "pca"))
+delta2 <- predict(prepDelta, newdata = delta)
+```
+
+#finding the best k 
+
+#k-elbow method
+
+# Variable wss will hold the WCSS for each clustering result.
+
+```{r}
+wss <- NULL
+```
+
+# for selected k values. Store results in wss
+
+```{r}
+for (i in 2:15)
+wss[i] <- sum(kmeans(delta2, centers=i, nstart=100,
+iter.max=1000)$withinss)
+
+```
+
+#Plotting the results
+
+```{r}
+plot(1:15, wss, type="b", xlab="k= Number of Clusters", ylab="Within
+groups sum of squares")
+
+```
+
+##from above graph it can be seen that the elbow appears at k=4 and also we can see that WSS decreases as the number of clusters increases.
+
+
+
+
+
+#k- silhoutte method
+
+```{r}
+sil <-NULL
+for (i in 2:15)
+{
+ res <- kmeans(delta2, centers = i, nstart = 25)
+ ss <- silhouette(res$cluster, dist(delta2))
+ sil[i] <- mean(ss[, 3])
+}
+plot(1:15, sil, type="b", xlab="k= Number of Clusters", ylab="Average
+silhouette")
+```
+
+##this method shows that k=4 has the highest value of silhouette value 
+
+
+#k-means
+
+#applying k-means to the dataset
+
+```{r}
+km <- kmeans(delta2, 4, nstart=25, iter.max=1000)
+```
+
+#To visualise the results with one colour per cluster.
+
+##set the colour palette
+
+```{r}
+palette(alpha(brewer.pal(9,'Set1'), 0.5))
+plot(delta2, col=km$clust, pch=16)
+```
+
+#To visualise in 3D – principal components 1, 2 and 3 
+
+```{r}
+plot3d(delta2$PC1, delta2$PC2, delta2$PC3, col=km$clust)
+
+```
+
+#To visualise principal components 1, 3 and 4
+
+```{r}
+plot3d(delta2$PC1, delta2$PC3, delta2$PC4, col=km$clust)
+```
+
+#Checking clusters in order of increasing size. First, clusters must be sorted by size
+
+```{r}
+clust <- names(sort(table(km$clust)))
+```
+
+#Getting the instances in each cluster
+
+#first cluster
+
+```{r}
+row.names(delta[km$clust==clust[1],])
+```
+
+##The first cluster contains only one airplane, the Airbus A319 VIP which is not one Delta normally uses in its fleet – it is used for private hire.
+
+#second cluster
+
+```{r}
+row.names(delta[km$clust==clust[2],])
+```
+
+##This cluster contains 4 airplanes
+
+#third cluster
+
+```{r}
+row.names(delta[km$clust==clust[3],])
+```
+
+##contains larger planes
+
+#fourth cluster 
+
+```{r}
+row.names(delta[km$clust==clust[4],])
+
+```
+
+##contains even larger planes 
+
+
+#visualising the clusters using the Accommodation attribute.
+
+```{r}
+boxplot(delta$Accommodation ~ km$cluster,
+ xlab='Cluster', ylab='Accommodation',
+ main='Plane Accommodation by Cluster')
+
+```
+
+##from the results i got the above output represents the boxplot and it can be observed that cluster 1 shows the highest accomodation values while cluster 2 shows the lowest accomodation values.
+
+
+
+#The largest 2 clusters appear to be divided according to seat classes. Let’s see this. These are attributes 30, 31, 32 and 33 in the original dataset.
+
+```{r}
+delta[km$clust==clust[3],30:33]
+delta[km$clust==clust[4],30:33]
+
+```
+
+##With one exception, one cluster has instances with first class accommodation whereas the other one has instances with business class accommodation instead.
+
+
+#EXERCISES
+#1.1 
+
+#applying k-means using hartigan-Wong algorithm 
+
+```{r}
+km1 <- kmeans(delta2, 4,
+              algorithm = "Hartigan-Wong",
+              nstart = 25,
+              iter.max = 1000)
+
+```
+
+# Display results
+
+```{r}
+km1
+```
+
+#this algorithm created 4 clusters successfully
+
+
+#applying k-means using Lloyd algorithm 
+
+```{r}
+km2 <- kmeans(delta2, 4,
+              algorithm = "Lloyd",
+              nstart = 25,
+              iter.max = 1000)
+```
+
+# Display results
+
+```{r}
+km2
+```
+
+#Applying K-means using Forgy algorithm
+
+```{r}
+km3 <- kmeans(delta2, 4,
+              algorithm = "Forgy",
+              nstart = 25,
+              iter.max = 1000)
+```
+
+# Display results
+
+```{r}
+km3
+```
+
+# Applying K-means using MacQueen algorithm
+
+```{r}
+km4 <- kmeans(delta2, 4,
+              algorithm = "MacQueen",
+              nstart = 25,
+              iter.max = 1000)
+```
+
+# Display results
+
+```{r}
+km4
+```
+
+##all clustering algorithm created 4 clusters with almost similar clustering results like similar cluster sizes and within cluster sum of squares . so from this comparison i understood that all of them produce similar clustering results .
+
+
+
+
+#Adding the cluster number to the dataset
+
+
+```{r}
+delta3 <- delta
+delta3$cluster <-as.factor(as.character(km$clust))
+```
+
+```{r}
+delta4 <- delta2
+delta4$cluster <-as.factor(as.character(km$clust))
+
+```
+
+
+#using rpart algorithm to predict cluster 
+
+```{r}
+ctrl <- trainControl(method="repeatedcv", number=10, repeats=3)
+```
+
+```{r}
+set.seed(123)
+mod.rpart1 <- train(cluster~., data=delta3, method="rpart",
+trControl=ctrl)
+print(mod.rpart1)
+plot(mod.rpart1)
+fancyRpartPlot(mod.rpart1$finalModel)
+```
+
+##It can be seen that the seat pitch is the deciding factor to determine the cluster. Only 2 clusters are classified: clusters 1 and 3. The former contains the instances where the seat pitch for first class is less than 18 whereas the latter contains the rest of the instances. 
+
+
+#same applying to the processed dataset
+
+```{r}
+set.seed(123)
+mod.rpart2 <- train(cluster~., data=delta4, method="rpart",
+trControl=ctrl)
+print(mod.rpart2)
+plot(mod.rpart2)
+fancyRpartPlot(mod.rpart2$finalModel)
+
+```
+
+
+
+
+#2
+
+
+#applying c5.0tree 
+
+# Set seed for reproducibility
+
+```{r}
+set.seed(123)
+
+```
+
+# Apply C5.0 decision tree to identify clusters
+
+```{r}
+mod.C5.0 <- train(cluster ~ .,
+                  data = delta3,
+                  method = "C5.0",
+                  trControl = ctrl)
+```
+
+# Display results
+
+```{r}
+print(mod.C5.0)
+```
+
+```{r}
+print(mod.rpart1)
+```
+
+##The C5.0 algorithm builds a decision tree to predict cluster membership using the original dataset (delta3).
+
+
+
+#k-medoids (Partitioning Around Medoids - pam)
+
+```{r}
+set.seed(1)
+kmedoids <- pam(delta2, 4)
+#palette(alpha(brewer.pal(9,'Set1'), 0.5))
+plot(delta2, col=kmedoids$clust, pch=16)
+
+```
+
+
+
+#3
+
+# Set seed
+
+```{r}
+set.seed(1)
+
+```
+
+# Apply K-Medoids with 4 clusters
+
+```{r}
+kmedoids <- pam(delta2, 4)
+```
+
+# Visualise the clusters
+
+```{r}
+plot(delta2, col=kmedoids$clust, pch=16)
+```
+
+
+##K-Medoids algorithm divides the dataset into four clusters.
+
+#comparing with k-means
+
+```{r}
+plot(delta2, col=km$clust, pch=16)
+```
+
+## here both clusters have k=4 but the difference is that k-means uses centroids whereas k-medoids uses actual data points 
+
+
+#4.
+
+# Initialise silhouette variable
+
+```{r}
+sil <- NULL
+```
+
+## Calculate silhouette values for K-Medoids
+
+```{r}
+for (i in 2:15)
+{
+  res <- pam(delta2, i)
+  ss <- silhouette(res$clustering, dist(delta2))
+  sil[i] <- mean(ss[, 3])
+}
+
+```
+
+# Plot the results
+
+```{r}
+plot(1:15, sil, type="b",
+     xlab="k= Number of Clusters",
+     ylab="Average silhouette")
+```
+
+
+##from above output , k=4 has the highest cluster value for silhouette method and that is the best score to consider for this method 
+
+
+#finding the best k and applying k-medoids
+
+# Find the best number of clusters
+
+```{r}
+bestK <- which.max(sil)
+
+```
+
+
+# Apply K-Medoids using the best K
+
+```{r}
+set.seed(1)
+kmedoids <- pam(delta2, bestK)
+```
+
+# Visualise the clusters
+
+```{r}
+plot(delta2, col=kmedoids$clust, pch=16)
+```
+
+
+
+
+#HIERACHICAL CLUSTERING 
+
+#define the distance function – Euclidean.
+
+```{r}
+d <- dist(delta2, method = "euclidean") 
+```
+
+#apply hierarchical clustering
+
+```{r}
+hc <- hclust(d, method="single")
+```
+
+#The method can take a number of values including "single", "complete", "average", "centroid".
+
+```{r}
+plot(hc) 
+groups <- cutree(hc, k=4)    #We cut the tree into 4 clusters
+rect.hclust(hc, k=4, border="red")
+
+```
+
+##The dendrogram displays the hierarchical grouping of observations. The tree is divided into four clusters, highlighted by red rectangles.
+
+
+
+#EXERCISES
+
+#5.
+
+# Calculate Manhattan distance
+
+```{r}
+d2 <- dist(delta2, method="manhattan")
+
+```
+
+# Apply hierarchical clustering
+
+```{r}
+hc2 <- hclust(d2, method="single")
+
+```
+
+# Plot the dendrogram
+
+```{r}
+plot(hc2)
+```
+
+```{r}
+# Plot the hierarchical clustering dendrogram
+plot(hc2)
+
+# Cut the tree into 4 clusters
+groups2 <- cutree(hc2, k=4)
+
+# Visualise the 4 clusters
+rect.hclust(hc2, k=4, border="red")
+```
+
+##Manhattan distance is used instead of Euclidean distance to calculate the distance between observations. The resulting dendrogram shows how the clusters are formed using Manhattan distance.
+
+#comparing dendograms
+
+```{r}
+# Plot Euclidean distance clustering
+plot(hc)
+
+# Plot Manhattan distance clustering
+plot(hc2)
+```
+
+##Both methods perform hierarchical clustering, but their dendrograms may differ because they calculate distances differently.
+
+
+#6.Apply other schemas. You can change the method in the hclust function to "complete", "centroid", average". Do they all produce the same results?
+
+#SOLUTION
+
+#complete linkage 
+
+```{r}
+# Apply complete linkage
+hc3 <- hclust(d, method="complete")
+
+# Plot dendrogram
+plot(hc3)
+
+# Cut into 4 clusters
+groups3 <- cutree(hc3, k=4)
+
+# Visualise clusters
+rect.hclust(hc3, k=4, border="red")
+```
+
+##this calculates distance between clusters using farthest pair of observation 
+
+#centroid linkage
+
+```{r}
+# Apply centroid linkage
+hc4 <- hclust(d, method="centroid")
+
+# Plot dendrogram
+plot(hc4)
+
+# Cut into 4 clusters
+groups4 <- cutree(hc4, k=4)
+
+# Visualise clusters
+rect.hclust(hc4, k=4, border="red")
+```
+
+##this calculates distance between centroids of two clusters before merging them 
+
+
+
+#average linkage 
+
+```{r}
+# Apply average linkage
+hc5 <- hclust(d, method="average")
+
+# Plot dendrogram
+plot(hc5)
+
+# Cut into 4 clusters
+groups5 <- cutree(hc5, k=4)
+
+# Visualise clusters
+rect.hclust(hc5, k=4, border="red")
+```
+
+
+##this calculates average distance between all pairs of abservation from two clusters 
+
+## these methods did not produce same results . so different methods calculate distance differetly resulting into different dendogram structures and cluster assignements. 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

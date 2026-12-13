@@ -1,0 +1,210 @@
+---
+title: "CMM510 Lab 10: Imbalanced Data and Clustering"
+author: "Siddharth Bhalchandra Patil (2618191)"
+date: "December 2026"
+output:
+  html_document:
+    toc: true
+    number_sections: false
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = TRUE, message = FALSE)
+```
+
+# Setup and Data Import
+
+Clears the workspace and loads all required packages for Lab 10.
+
+```{r load_packages}
+rm(list = ls())
+
+library(caret)
+library(C50)
+library(rpart)
+library(rattle)
+library(cluster)
+library(RColorBrewer)
+library(scales)
+library(ggplot2)
+```
+
+Loads `synthetic_imbalance.csv` (99:1 imbalance: 9,900 class `0`, 100 class `1`) and converts `class` into a factor.
+
+```{r load_data1}
+imbData <- read.csv(file = "synthetic_imbalance.csv", header = TRUE,
+                    sep = ",", row.names = 1, stringsAsFactors = TRUE)
+imbData$class <- as.factor(imbData$class)
+
+dim(imbData)
+table(imbData$class)
+prop.table(table(imbData$class)) * 100
+```
+
+# Exercise 1: Comparing Two Classifiers
+
+Sets a shared 10-fold cross-validation control so both classifiers are compared fairly.
+
+```{r ex1_control}
+ctrl <- trainControl(method = "repeatedcv", number = 10, repeats = 1, verboseIter = FALSE)
+```
+
+Trains `C5.0Tree`, which reaches ~99.4% accuracy overall but still misclassifies roughly half of the minority class `1` rows.
+
+```{r ex1_c50}
+set.seed(123)
+C5Tree <- train(class ~ ., data = imbData,
+                method = "C5.0Tree",
+                trControl = ctrl)
+
+print(C5Tree$results)
+summary(C5Tree$finalModel)
+confusionMatrix.train(C5Tree)
+```
+
+Trains `rpart`, which catches even fewer minority class `1` cases than `C5.0Tree`, confirming raw accuracy hides poor minority detection.
+
+```{r ex1_rpart}
+set.seed(123)
+mod.rpart <- train(class ~ ., data = imbData,
+                   method = "rpart",
+                   trControl = ctrl)
+
+print(mod.rpart$results)
+print(mod.rpart$finalModel)
+confusionMatrix.train(mod.rpart)
+```
+
+# Exercise 1b: Extreme Imbalance Datasets
+
+Tests `synthetic_imbalance_2.csv` (999 class `0`, 1 class `1`), where 10-fold CV triggers warnings and missing metrics because 9 folds have no minority class.
+
+```{r ex1b_data2, error=TRUE}
+imbData2_raw <- read.csv(file = "synthetic_imbalance_2.csv", header = TRUE,
+                         sep = ",", row.names = 1, stringsAsFactors = TRUE)
+imbData2_raw$class <- as.factor(imbData2_raw$class)
+
+dim(imbData2_raw)
+table(imbData2_raw$class)
+
+ctrl10 <- trainControl(method = "cv", number = 10, verboseIter = FALSE)
+set.seed(123)
+try(C5Tree2 <- train(class ~ ., data = imbData2_raw,
+                     method = "C5.0Tree",
+                     trControl = ctrl10))
+if (exists("C5Tree2")) {
+  print(C5Tree2)
+  confusionMatrix.train(C5Tree2)
+}
+```
+
+Tests `synthetic_imbalance_3.csv`, which fails as expected because all 100 rows are class `0` and `caret` needs at least 2 classes to train a classifier.
+
+```{r ex1b_data3, error=TRUE}
+imbData3_raw <- read.csv(file = "synthetic_imbalance_3.csv", header = TRUE,
+                         sep = ",", row.names = 1, stringsAsFactors = TRUE)
+imbData3_raw$class <- as.factor(imbData3_raw$class)
+
+dim(imbData3_raw)
+table(imbData3_raw$class)
+
+set.seed(123)
+# Fails as expected: all 100 rows are class 0 (only 1 class level)
+try(C5Tree3 <- train(class ~ ., data = imbData3_raw,
+                     method = "C5.0Tree",
+                     trControl = ctrl10))
+```
+
+# Exercise 2: Clustering and Visualisation
+
+Runs Elbow (bends around `k = 4`) and Silhouette (peaks at `k = 2`) methods on `feature1` and `feature2` to choose the cluster count.
+
+```{r ex2_choose_k}
+feat_only <- imbData[, c("feature1", "feature2")]
+
+set.seed(1)
+wss <- NULL
+for (i in 2:15) {
+  wss[i] <- sum(kmeans(feat_only, centers = i, nstart = 25, iter.max = 1000)$withinss)
+}
+plot(1:15, wss, type = "b",
+     xlab = "k = Number of Clusters",
+     ylab = "Within-groups sum of squares",
+     main = "Elbow Method (WSS)")
+
+set.seed(1)
+sub_idx <- sample(nrow(feat_only), 2000)
+feat_sub <- feat_only[sub_idx, ]
+dist_sub <- dist(feat_sub)
+
+sil <- NULL
+for (i in 2:15) {
+  res <- kmeans(feat_sub, centers = i, nstart = 25)
+  ss <- silhouette(res$cluster, dist_sub)
+  sil[i] <- mean(ss[, 3])
+}
+plot(1:15, sil, type = "b",
+     xlab = "k = Number of Clusters",
+     ylab = "Average silhouette",
+     main = "Silhouette Method")
+```
+
+Applies K-means (`k = 4`) and compares clusters against `class`, showing that none of the clusters isolate minority class `1`.
+
+```{r ex2_kmeans}
+set.seed(1)
+km <- kmeans(feat_only, centers = 4, nstart = 25, iter.max = 1000)
+
+sort(table(km$cluster))
+table(Cluster = km$cluster, Actual_Class = imbData$class)
+```
+
+Visualises the 4 K-means clusters in 2D and checks feature spread across clusters using boxplots.
+
+```{r ex2_plots}
+palette(alpha(brewer.pal(9, "Set1"), 0.5))
+plot(feat_only, col = km$cluster, pch = 16,
+     main = "K-Means Clustering (k = 4) on feature1 and feature2")
+
+boxplot(imbData$feature1 ~ km$cluster,
+        xlab = "Cluster", ylab = "feature1",
+        main = "feature1 by Cluster")
+boxplot(imbData$feature2 ~ km$cluster,
+        xlab = "Cluster", ylab = "feature2",
+        main = "feature2 by Cluster")
+```
+
+# Exercise 3: Predicting Clusters with Class Labels Included
+
+Adds the K-means `cluster` column as a factor to the dataset and sets 10-fold CV repeated 3 times.
+
+```{r ex3_add_cluster}
+imbData2 <- imbData
+imbData2$cluster <- as.factor(as.character(km$cluster))
+
+ctrl_ex3 <- trainControl(method = "repeatedcv", number = 10, repeats = 3)
+```
+
+Trains `rpart` to predict `cluster`, separating clusters purely by `feature1` and `feature2` without using `class`.
+
+```{r ex3_rpart}
+set.seed(123)
+mod.rpart1 <- train(cluster ~ ., data = imbData2,
+                    method = "rpart",
+                    trControl = ctrl_ex3)
+
+print(mod.rpart1)
+fancyRpartPlot(mod.rpart1$finalModel)
+```
+
+Trains `C5.0Rules` to predict `cluster`, confirming `feature1` and `feature2` drive the rules while `class` has little to no importance.
+
+```{r ex3_c50rules}
+set.seed(123)
+mod.c50rules <- train(cluster ~ ., data = imbData2,
+                      method = "C5.0Rules",
+                      trControl = ctrl_ex3)
+
+print(mod.c50rules)
+summary(mod.c50rules$finalModel)
+```
